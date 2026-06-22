@@ -1,0 +1,62 @@
+services:
+
+  # ─────────────────────────────────────────
+  # БАЗА ДАННЫХ (PostgreSQL)
+  # ─────────────────────────────────────────
+  # Используем готовый официальный образ — не нужен свой Dockerfile.
+  # Данные хранятся в "volume" (postgres_data) — они сохраняются
+  # между перезапусками контейнера.
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: petcare
+      POSTGRES_PASSWORD: petcare
+      POSTGRES_DB: petcare
+    ports:
+      - "5432:5432"        # порт_на_твоём_компьютере:порт_в_контейнере
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  # ─────────────────────────────────────────
+  # БЭКЕНД (NestJS)
+  # ─────────────────────────────────────────
+  backend:
+    build: ./backend       # собрать образ из Dockerfile в папке ./backend
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: development
+      # Строка подключения к БД. "postgres" здесь — это имя сервиса выше,
+      # Docker сам разрешает его в нужный IP внутри сети контейнеров.
+      DATABASE_URL: postgresql://petcare:petcare@postgres:5432/petcare
+    volumes:
+      # Монтируем локальную папку в контейнер — hot reload работает!
+      # Когда ты меняешь файл у себя — он сразу меняется в контейнере.
+      - ./backend:/app
+      # Этот трюк защищает node_modules внутри контейнера от перезаписи
+      # твоими локальными node_modules (они могут отличаться по платформе).
+      - /app/node_modules
+    depends_on:
+      - postgres           # бэкенд стартует только после postgres
+
+  # ─────────────────────────────────────────
+  # ФРОНТЕНД (Angular)
+  # ─────────────────────────────────────────
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    ports:
+      - "4200:4200"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    depends_on:
+      - backend            # фронт стартует только после бэкенда
+
+# Volumes — это именованные хранилища Docker.
+# postgres_data живёт на твоём диске, но управляется Docker-ом.
+# Данные БД не теряются при остановке контейнера.
+volumes:
+  postgres_data:
