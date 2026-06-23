@@ -1,4 +1,4 @@
-import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+import { AfterLoad, Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
 
 // @Entity() говорит TypeORM: "этот класс = таблица в БД".
 // Таблица будет называться "pet" (автоматически, по имени класса).
@@ -22,6 +22,34 @@ export class Pet {
   @Column({ nullable: true })
   breed: string;
 
+  @Column({ type: 'date', nullable: true })
+  birthDate: Date;
+
+  // Не хранится в БД — вычисляется автоматически после загрузки из БД
+  age: number | null;
+
+  @AfterLoad()
+  calculateAge() {
+    if (!this.birthDate) {
+      this.age = null;
+      return;
+    }
+    const today = new Date();
+    const birth = new Date(this.birthDate);
+    this.age = today.getFullYear() - birth.getFullYear();
+  }
+
+  // boolean — в БД создаст колонку типа bool (true/false)
+  // default: false — если не указать, считается не чипирован
+  @Column({ default: false })
+  chipped: boolean;
+
+  // nullable: true — номер чипа необязателен (только если chipped = true)
   @Column({ nullable: true })
-  age: number;
+  chipNumber: string;
+
+  // boolean — в БД создаст колонку типа bool (true/false)
+  // default: false — если не указать, считается не стерилизован
+  @Column({ default: false })
+  sterilized: boolean;
 }
